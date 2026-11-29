@@ -1,0 +1,21 @@
+.DS_Store
+.build/
+dist/
+*.app/
+.env
+.env.*
+
+test-artifacts/
+
+# Local review material, signing keys, and generated exports
+.local/
+archive/
+*.app-disabled/
+*.zip
+*.dmg
+*.p12
+*.pfx
+*.key
+*.mobileprovision
+__pycache__/
+*.pyc

@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -n "${SHOTSHELF_APP_PATH:-}" ]]; then
+  APP="$SHOTSHELF_APP_PATH"
+else
+  APP=""
+  for candidate in "$HOME/Applications/ShotShelf.app" /Applications/ShotShelf.app "$SCRIPT_DIR/../dist/ShotShelf.app" "$SCRIPT_DIR/../../ShotShelf.app"; do
+    if [[ -x "$candidate/Contents/MacOS/ShotShelf" ]]; then APP="$candidate"; break; fi
+  done
+fi
+if [[ ! -x "$APP/Contents/MacOS/ShotShelf" ]]; then
+  echo '{"schemaVersion":2,"ok":false,"error":{"code":"APP_NOT_INSTALLED","message":"ShotShelf.app was not found.","nextAction":"Build and run scripts/install.sh or set SHOTSHELF_APP_PATH.","exitCode":3}}'
+  exit 3
+fi
+exec "$APP/Contents/MacOS/ShotShelf" --control "$@"

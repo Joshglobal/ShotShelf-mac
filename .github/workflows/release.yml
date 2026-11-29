@@ -1,0 +1,59 @@
+name: Release
+
+# Push a tag like v0.3.0 to build ShotShelf on GitHub's Mac runners
+# and attach Apple Silicon and Intel zips to a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        runner: [macos-15, macos-15-intel]   # Apple Silicon, Intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            export SHOTSHELF_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./scripts/package.sh
+      - name: Verify the packaged app on this architecture
+        run: |
+          archive=(dist/ShotShelf-*-"$(uname -m)".zip)
+          ditto -x -k "${archive[0]}" "$RUNNER_TEMP/verify"
+          app="$RUNNER_TEMP/verify/ShotShelf.app"
+          binary="$app/Contents/MacOS/ShotShelf"
+          test "$(lipo -archs "$binary")" = "$(uname -m)"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = "${GITHUB_REF_NAME#v}"
+          fi
+          codesign --verify --deep --strict "$app"
+          "$binary" --self-test
+          python3 tests/automation.py "$binary"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.runner }}
+          path: dist/*.zip
+  release:
+    permissions:
+      contents: write
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: zips
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: zips/*.zip
+          generate_release_notes: true
+          draft: true
